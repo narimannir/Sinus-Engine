@@ -6,14 +6,19 @@ on:
 jobs:
   build:
     runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
           arch: x64
 
       - name: Install SCons
@@ -24,9 +29,10 @@ jobs:
         run: |
           scons platform=windows target=editor arch=x86_64
 
-      - name: Upload EXE
+      - name: Upload Windows executable
         uses: actions/upload-artifact@v4
         with:
           name: SinusEngine-Windows
           path: bin/*.exe
           if-no-files-found: error
+          retention-days: 14
