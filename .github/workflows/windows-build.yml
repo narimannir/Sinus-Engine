@@ -3,13 +3,23 @@ name: Sinus Engine Windows Build
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: sinus-engine-windows-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-2022
+    timeout-minutes: 360
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -21,21 +31,59 @@ jobs:
         with:
           arch: x64
 
-      - name: Install SCons
-        run: python -m pip install scons
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          python --version
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade scons zstandard
+          scons --version
 
-      - name: Install AccessKit dependencies
+      - name: Install AccessKit
         run: python misc/scripts/install_accesskit.py
 
-      - name: Install Direct3D 12 dependencies
+      - name: Install Direct3D 12
         run: python misc/scripts/install_d3d12_sdk_windows.py
+
+      - name: Verify build environment
+        shell: pwsh
+        run: |
+          git status --short
+          git submodule status
+          python --version
+          scons --version
+          Get-Command cl.exe
 
       - name: Build Sinus Engine
         shell: pwsh
         run: |
-          scons platform=windows target=editor arch=x86_64
+          $ErrorActionPreference = "Continue"
+          & scons platform=windows target=editor arch=x86_64 -j2 2>&1 |
+            Tee-Object -FilePath build.log
+
+          $buildCode = $LASTEXITCODE
+
+          if ($buildCode -ne 0) {
+            Write-Host "BUILD FAILED: $buildCode"
+            exit $buildCode
+          }
+
+          Write-Host "BUILD SUCCEEDED"
+
+          Get-ChildItem bin -Filter *.exe |
+            Format-Table Name, Length
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SinusEngine-Build-Logs
+          path: build.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload Windows executable
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: SinusEngine-Windows
