@@ -1,0 +1,9 @@
+short_name = "sinus_engine"
+name = "Sinus Engine"
+major = 0
+minor = 1
+patch = 0
+status = "dev"
+module_config = ""
+website = "https://sinusstudiosteam.github.io/"
+docs = "latest"
